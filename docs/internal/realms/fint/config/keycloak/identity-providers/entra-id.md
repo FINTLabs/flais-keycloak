@@ -71,7 +71,7 @@ Some settings may differ depending on the vendor or specific integration.
 | Hide on login page        | On                      |
 | Show in account console   | Always                  |
 | Verify essential claim    | Off                     |
-| First login flow override |                         |
+| First login flow override | Not set                 |
 | Post login flow           | `flais-post-login-flow` |
 | Sync mode                 | Force                   |
 | Case-sensitive username   | Off                     |
