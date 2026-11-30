@@ -16,8 +16,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.util.UUID
-import kotlin.random.Random
 
 /**
  * Utility functions to simplify SCIM flows in integration and system tests.
@@ -207,10 +205,11 @@ object ScimFlow {
     }
 
     fun randomUser(
+        fixtures: SeededFixtureGenerator,
         orgAlias: String,
-        externalId: String = UUID.randomUUID().toString(),
+        externalId: String = fixtures.uuid().toString(),
         userName: String = externalId,
-        givenName: String = listOf("Alice", "Jon", "Emma", "Lars").random(),
+        givenName: String = listOf("Alice", "Jon", "Emma", "Lars").random(fixtures.random),
         familyName: String = "Basic",
         domain: String =
             when (orgAlias) {
@@ -221,12 +220,12 @@ object ScimFlow {
         email: String? =
             "${givenName.lowercase()}.${familyName.lowercase()}.$externalId@$domain",
         active: Boolean = true,
-        employeeId: String? = Random.nextInt(1000, 10000).toString(),
+        employeeId: String? = fixtures.random.nextInt(1000, 10000).toString(),
         studentNumber: String? = employeeId,
         userPrincipalName: String? = email,
         roles: List<ScimUser.Role>? =
-            List(Random.nextInt(1, 4)) {
-                val role = "role-${UUID.randomUUID()}"
+            List(fixtures.random.nextInt(1, 4)) {
+                val role = "role-${fixtures.uuid()}"
                 ScimUser.Role(
                     value = role,
                     display = role,

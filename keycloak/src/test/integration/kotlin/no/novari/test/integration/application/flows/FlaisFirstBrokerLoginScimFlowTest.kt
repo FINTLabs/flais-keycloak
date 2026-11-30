@@ -12,6 +12,7 @@ import no.novari.test.common.fixture.TestStrings.Realms
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import no.novari.test.integration.utils.KcContextParser
 import no.novari.test.integration.utils.KcFlow.loginWithMicrosoftScimUser
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,6 +33,7 @@ class FlaisFirstBrokerLoginScimFlowTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val idpAlias = Idps.entra(orgAlias)
         val user =
@@ -40,7 +42,7 @@ class FlaisFirstBrokerLoginScimFlowTest {
                     env = env,
                     kcConfig = kcConfig,
                     orgAlias = orgAlias,
-                    users = listOf(ScimFlow.randomUser(orgAlias)),
+                    users = listOf(ScimFlow.randomUser(fixtures, orgAlias)),
                 ).single()
         val (kc, realmRes) = KcAdminClient.connect(env, Realms.EXTERNAL)
 
@@ -105,11 +107,12 @@ class FlaisFirstBrokerLoginScimFlowTest {
     fun `first login without existing user is rejected and does not create user`(
         orgAlias: String,
         env: KcEnvironment,
+        fixtures: SeededFixtureGenerator,
     ) {
         val idpAlias = Idps.entra(orgAlias)
         val users =
             listOf(Orgs.TELEMARK, Orgs.ROGALAND).associateWith { orgAlias ->
-                List(2) { ScimFlow.randomUser(orgAlias) }
+                List(2) { ScimFlow.randomUser(fixtures, orgAlias) }
             }
 
         val (kc, realmRes) = KcAdminClient.connect(env, Realms.EXTERNAL)

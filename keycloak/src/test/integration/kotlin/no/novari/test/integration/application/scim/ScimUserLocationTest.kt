@@ -13,6 +13,7 @@ import no.novari.test.common.fixture.TestStrings.Orgs
 import no.novari.test.common.fixture.TestStrings.Realms
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimHttpClient
+import no.novari.test.common.utils.SeededFixtureGenerator
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -29,8 +30,9 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        withUser(orgAlias, env, kcConfig) {
+        withUser(orgAlias, env, kcConfig, fixtures) {
             assertEquals(expectedLocation, location)
             assertEquals(
                 created
@@ -60,8 +62,9 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        withUser(orgAlias, env, kcConfig) {
+        withUser(orgAlias, env, kcConfig, fixtures) {
             assertMeta(created, id, expectedLocation)
         }
     }
@@ -72,8 +75,9 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        withUser(orgAlias, env, kcConfig) {
+        withUser(orgAlias, env, kcConfig, fixtures) {
             val location =
                 created
                     .getValue("meta")
@@ -98,8 +102,9 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        withUser(orgAlias, env, kcConfig) {
+        withUser(orgAlias, env, kcConfig, fixtures) {
             val replaced =
                 ScimFlow
                     .updateUser(
@@ -126,8 +131,9 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        withUser(orgAlias, env, kcConfig) {
+        withUser(orgAlias, env, kcConfig, fixtures) {
             val patched =
                 ScimFlow
                     .patchUser(
@@ -156,8 +162,9 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        withUser(orgAlias, env, kcConfig) {
+        withUser(orgAlias, env, kcConfig, fixtures) {
             listOf(false, true).forEach { cursorPagination ->
                 val page =
                     ScimFlow
@@ -192,6 +199,7 @@ class ScimUserLocationTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
         test: UserFixture.() -> Unit,
     ) {
         val baseUrl = "${env.keycloakServiceUrl()}/realms/${Realms.EXTERNAL}/scim/v2/${kcConfig.requireOrg(orgAlias).id}"
@@ -199,6 +207,7 @@ class ScimUserLocationTest {
         val client = ScimHttpClient.create(tokenUrl)
         val user =
             ScimFlow.randomUser(
+                fixtures,
                 orgAlias = orgAlias,
             )
         val response = ScimFlow.createUser(baseUrl, tokenUrl, user, client)

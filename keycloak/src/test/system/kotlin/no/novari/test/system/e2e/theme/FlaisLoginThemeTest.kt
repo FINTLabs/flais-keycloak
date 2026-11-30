@@ -12,12 +12,12 @@ import no.novari.test.common.fixture.TestStrings.Orgs
 import no.novari.test.common.fixture.TestStrings.Uris
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import no.novari.test.system.utils.PwAutoLogin
 import no.novari.test.system.utils.PwFlow
 import org.junit.jupiter.api.TestTemplate
 import org.keycloak.admin.client.CreatedResponseUtil
 import org.keycloak.representations.idm.ClientRepresentation
-import java.util.UUID
 import java.util.regex.Pattern
 import kotlin.collections.any
 import kotlin.collections.orEmpty
@@ -150,9 +150,10 @@ class FlaisLoginThemeTest {
     fun `back to application navigates to client base URL`(
         env: KcEnvironment,
         session: PwEnvironment.Session,
+        fixtures: SeededFixtureGenerator,
     ) {
         val page = session.page
-        val testClientId = "flais-error-return-${UUID.randomUUID()}"
+        val testClientId = "flais-error-return-${fixtures.uuid()}"
         val applicationUrl =
             "${env.flaisKeycloakDemoUrl().trimEnd('/')}/theme-error-return"
 

@@ -9,6 +9,7 @@ import no.novari.test.common.environment.kc.KcEnvironment
 import no.novari.test.common.environment.kc.KcEnvironmentExtension
 import no.novari.test.common.fixture.TestStrings.Orgs
 import no.novari.test.common.utils.KcAdminClient
+import no.novari.test.common.utils.SeededFixtureGenerator
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.junit.jupiter.api.extension.ExtendWith
@@ -31,17 +32,20 @@ class ScimSearchBenchmarkTest {
     fun `benchmark SCIM searches`(
         env: KcEnvironment,
         config: KcConfig,
-    ) = runBenchmark(env, config, "searches")
+        fixtures: SeededFixtureGenerator,
+    ) = runBenchmark(env, config, fixtures, "searches")
 
     @Test
     fun `benchmark SCIM traversal`(
         env: KcEnvironment,
         config: KcConfig,
-    ) = runBenchmark(env, config, "traversal")
+        fixtures: SeededFixtureGenerator,
+    ) = runBenchmark(env, config, fixtures, "traversal")
 
     private fun runBenchmark(
         env: KcEnvironment,
         config: KcConfig,
+        fixtures: SeededFixtureGenerator,
         mode: String,
     ) {
         val reportDir = File(System.getProperty("benchmark.reportDir"), mode).apply { mkdirs() }
@@ -52,6 +56,7 @@ class ScimSearchBenchmarkTest {
         try {
             users =
                 KcAdminClient.addScaleTestUsers(
+                    fixtures = fixtures,
                     env = env,
                     kcConfig = config,
                     realmName = "external",

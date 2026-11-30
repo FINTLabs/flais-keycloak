@@ -13,6 +13,7 @@ import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.KcUrl
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import no.novari.test.integration.utils.KcFlow.loginWithMicrosoftScimUser
 import no.novari.test.integration.utils.KcHttpClient
 import no.novari.test.integration.utils.KcToken
@@ -23,7 +24,6 @@ import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import java.util.UUID
 
 @ExtendWith(KcEnvironmentExtension::class)
 class QlikRolesMapperTest {
@@ -36,18 +36,20 @@ class QlikRolesMapperTest {
     fun provisionUsers(
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         users =
             listOf(Orgs.TELEMARK, Orgs.ROGALAND).associateWith { orgAlias ->
                 List(2) {
                     val roleValues =
                         listOf(
-                            "https://role-${UUID.randomUUID()}",
-                            "https://role-${UUID.randomUUID()}",
-                            "other-role-${UUID.randomUUID()}",
+                            "https://role-${fixtures.uuid()}",
+                            "https://role-${fixtures.uuid()}",
+                            "other-role-${fixtures.uuid()}",
                         )
 
                     ScimFlow.randomUser(
+                        fixtures,
                         orgAlias,
                         roles =
                             roleValues.map { role ->

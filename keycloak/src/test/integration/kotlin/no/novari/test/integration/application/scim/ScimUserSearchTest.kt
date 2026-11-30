@@ -15,8 +15,10 @@ import no.novari.test.common.fixture.TestStrings.Realms
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -27,7 +29,6 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.keycloak.admin.client.CreatedResponseUtil
 import org.keycloak.representations.idm.GroupRepresentation
 import org.keycloak.representations.idm.RoleRepresentation
-import java.util.UUID
 
 /**
  * Covers database-backed SCIM user search, including missing values,
@@ -39,14 +40,15 @@ class ScimUserSearchTest {
     private val realm = Realms.EXTERNAL
     private val fintUrn = "urn:ietf:params:scim:schemas:extension:fint:2.0:User"
 
-    private val alice = "alice-${UUID.randomUUID()}@telemark.no"
-    private val jon = "jon-${UUID.randomUUID()}@telemark.no"
-    private val carol = "carol-${UUID.randomUUID()}@telemark.no"
-    private val longExternalId = "long-external-id-${UUID.randomUUID()}-" + "x".repeat(260)
-    private val longRole = "long-role-marker-${UUID.randomUUID()}-" + "x".repeat(260)
+    private lateinit var alice: String
+    private lateinit var jon: String
+    private lateinit var carol: String
+    private lateinit var longExternalId: String
+    private lateinit var longRole: String
+    private lateinit var testUsers: List<ScimUser>
 
-    private fun randomRole(): ScimUser.Role {
-        val value = "role-${UUID.randomUUID()}"
+    private fun randomRole(fixtures: SeededFixtureGenerator): ScimUser.Role {
+        val value = "role-${fixtures.uuid()}"
         return ScimUser.Role(
             value = value,
             display = value,
@@ -59,53 +61,65 @@ class ScimUserSearchTest {
      * Keep the attributes used by search assertions deliberate while randomizing
      * identities and role values.
      */
-    private val testUsers =
-        listOf(
-            ScimFlow.randomUser(
-                orgAlias = Orgs.TELEMARK,
-                userName = alice,
-                givenName = "Alice",
-                familyName = "Basic",
-                email = alice,
-                active = true,
-                employeeId = "E1",
-                studentNumber = null,
-                userPrincipalName = alice,
-                roles =
-                    listOf(
-                        randomRole(),
-                        randomRole(),
-                        ScimUser.Role(
-                            value = longRole,
-                            display = longRole,
-                            type = "WindowsAzureActiveDirectoryRole",
-                            primary = false,
-                        ),
-                    ),
-            ),
-            ScimFlow.randomUser(
-                orgAlias = Orgs.TELEMARK,
-                userName = jon,
-                givenName = "Jon",
-                familyName = "Basic",
-                email = jon,
-                active = false,
-                employeeId = "",
-                studentNumber = null,
-                userPrincipalName = jon,
-                roles = listOf(randomRole()),
-            ),
-            ScimFlow
-                .randomUser(
+    @BeforeAll
+    fun initializeFixtures(fixtures: SeededFixtureGenerator) {
+        alice = "alice-${fixtures.uuid()}@telemark.no"
+        jon = "jon-${fixtures.uuid()}@telemark.no"
+        carol = "carol-${fixtures.uuid()}@telemark.no"
+        longExternalId = "long-external-id-${fixtures.uuid()}-" + "x".repeat(260)
+        longRole = "long-role-marker-${fixtures.uuid()}-" + "x".repeat(260)
+
+        testUsers =
+            listOf(
+                ScimFlow.randomUser(
+                    fixtures,
                     orgAlias = Orgs.TELEMARK,
-                    externalId = longExternalId,
-                    userName = carol,
-                    email = null,
+                    userName = alice,
+                    givenName = "Alice",
+                    familyName = "Basic",
+                    email = alice,
                     active = true,
-                    roles = emptyList(),
-                    fintUserExtension = null,
-                ).copy(emails = emptyList()),
-        )
+                    employeeId = "E1",
+                    studentNumber = null,
+                    userPrincipalName = alice,
+                    roles =
+                        listOf(
+                            randomRole(fixtures),
+                            randomRole(fixtures),
+                            ScimUser.Role(
+                                value = longRole,
+                                display = longRole,
+                                type = "WindowsAzureActiveDirectoryRole",
+                                primary = false,
+                            ),
+                        ),
+                ),
+                ScimFlow.randomUser(
+                    fixtures,
+                    orgAlias = Orgs.TELEMARK,
+                    userName = jon,
+                    givenName = "Jon",
+                    familyName = "Basic",
+                    email = jon,
+                    active = false,
+                    employeeId = "",
+                    studentNumber = null,
+                    userPrincipalName = jon,
+                    roles = listOf(randomRole(fixtures)),
+                ),
+                ScimFlow
+                    .randomUser(
+                        fixtures,
+                        orgAlias = Orgs.TELEMARK,
+                        externalId = longExternalId,
+                        userName = carol,
+                        email = null,
+                        active = true,
+                        roles = emptyList(),
+                        fintUserExtension = null,
+                    ).copy(emails = emptyList()),
+            )
+    }
 
     private fun resolveFilter(filter: String): String =
         filter
@@ -199,8 +213,9 @@ class ScimUserSearchTest {
     fun `list excludes organization members that lack the scim-managed role`(
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
-        val intruder = ScimFlow.randomUser(Orgs.TELEMARK)
+        val intruder = ScimFlow.randomUser(fixtures, Orgs.TELEMARK)
         val orgId = kcConfig.requireOrg(Orgs.TELEMARK).id
         val (kc, realmRes) = KcAdminClient.connect(env, realm)
 
@@ -233,11 +248,12 @@ class ScimUserSearchTest {
     fun `list excludes users with only an inherited scim-managed role`(
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val (kc, realmRes) = KcAdminClient.connect(env, realm)
 
         kc.use {
-            val suffix = UUID.randomUUID().toString()
+            val suffix = fixtures.uuid().toString()
             val compositeName = "scim-search-composite-$suffix"
             realmRes.roles().create(RoleRepresentation().apply { name = compositeName })
 
@@ -282,9 +298,11 @@ class ScimUserSearchTest {
     fun `role presence distinguishes partial role objects from their value fields`(
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val edgeUser =
             ScimFlow.randomUser(
+                fixtures,
                 orgAlias = Orgs.TELEMARK,
                 roles = listOf(ScimUser.Role(display = "reader")),
                 fintUserExtension = null,
@@ -493,9 +511,11 @@ class ScimUserSearchTest {
     fun `userName eq does not return a user provisioned in another organization`(
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val outsider =
             ScimFlow.randomUser(
+                fixtures,
                 orgAlias = Orgs.ROGALAND,
                 fintUserExtension = null,
             )

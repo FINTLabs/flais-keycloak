@@ -12,6 +12,7 @@ import no.novari.test.common.environment.kc.KcEnvironmentExtension
 import no.novari.test.common.fixture.TestStrings.Orgs
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -53,6 +54,7 @@ class ProvisionTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val users =
             ScimFlow.provision(
@@ -61,9 +63,9 @@ class ProvisionTest {
                 orgAlias = orgAlias,
                 users =
                     listOf(
-                        ScimFlow.randomUser(orgAlias = orgAlias),
-                        ScimFlow.randomUser(orgAlias = orgAlias, email = null),
-                        ScimFlow.randomUser(orgAlias = orgAlias, email = null).apply {
+                        ScimFlow.randomUser(fixtures, orgAlias = orgAlias),
+                        ScimFlow.randomUser(fixtures, orgAlias = orgAlias, email = null),
+                        ScimFlow.randomUser(fixtures, orgAlias = orgAlias, email = null).apply {
                             emails = emptyList()
                         },
                     ),
@@ -80,6 +82,7 @@ class ProvisionTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val baseUrl =
             "${env.keycloakServiceUrl()}/realms/external/scim/v2/${kcConfig.requireOrg(orgAlias).id}"
@@ -93,7 +96,7 @@ class ProvisionTest {
                     orgAlias = orgAlias,
                     users =
                         listOf(
-                            ScimFlow.randomUser(orgAlias = orgAlias).apply {
+                            ScimFlow.randomUser(fixtures, orgAlias = orgAlias).apply {
                                 emails =
                                     requireNotNull(emails).map {
                                         it.copy(type = "work")
@@ -163,6 +166,7 @@ class ProvisionTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val baseUrl =
             "${env.keycloakServiceUrl()}/realms/external/scim/v2/${kcConfig.requireOrg(orgAlias).id}"
@@ -170,9 +174,9 @@ class ProvisionTest {
 
         val users =
             listOf(
-                ScimFlow.randomUser(orgAlias = orgAlias),
-                ScimFlow.randomUser(orgAlias = orgAlias, email = null),
-                ScimFlow.randomUser(orgAlias = orgAlias, email = null).apply {
+                ScimFlow.randomUser(fixtures, orgAlias = orgAlias),
+                ScimFlow.randomUser(fixtures, orgAlias = orgAlias, email = null),
+                ScimFlow.randomUser(fixtures, orgAlias = orgAlias, email = null).apply {
                     emails = emptyList()
                 },
             )
@@ -224,13 +228,14 @@ class ProvisionTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         ScimFlow
             .deleteUser(
                 baseUrl =
                     "${env.keycloakServiceUrl()}/realms/external/scim/v2/${kcConfig.requireOrg(orgAlias).id}",
                 tokenUrl = "${env.flaisScimAuthUrl()}/token",
-                id = ScimFlow.randomUser(orgAlias = orgAlias).externalId,
+                id = ScimFlow.randomUser(fixtures, orgAlias = orgAlias).externalId,
             ).use { response ->
                 val body = requireNotNull(response.body).string()
                 assertEquals(404, response.code, body)

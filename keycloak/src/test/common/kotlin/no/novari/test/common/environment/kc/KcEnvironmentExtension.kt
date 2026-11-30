@@ -11,6 +11,7 @@ import no.novari.test.common.utils.ConfigLoader
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.ExtensionConfigurationException
 import org.junit.jupiter.api.extension.ExtensionContext
@@ -24,6 +25,7 @@ class KcEnvironmentExtension :
     ParameterResolver {
     override fun beforeAll(context: ExtensionContext) {
         val store = store(context)
+        val fixtures = seededFixtureGenerator(context)
 
         val env =
             store.get(KC_ENV, KcEnvironment::class.java)
@@ -42,6 +44,7 @@ class KcEnvironmentExtension :
             env.mockIdpUrl(),
         )
 
+        val provisioningFixtures = SeededFixtureGenerator(fixtures.seed, "${context.uniqueId}:scim-users")
         val users =
             listOf(Orgs.ROGALAND, Orgs.TELEMARK).flatMap { orgAlias ->
                 ScimFlow.provision(
@@ -50,7 +53,7 @@ class KcEnvironmentExtension :
                     orgAlias = orgAlias,
                     users =
                         listOf(
-                            ScimFlow.randomUser(orgAlias = orgAlias),
+                            ScimFlow.randomUser(provisioningFixtures, orgAlias = orgAlias),
                         ),
                 )
             }
@@ -64,12 +67,16 @@ class KcEnvironmentExtension :
     ): Boolean =
         pc.parameter.type == KcEnvironment::class.java ||
             pc.parameter.type == KcConfig::class.java ||
+            pc.parameter.type == SeededFixtureGenerator::class.java ||
             isScimUsersParameter(pc)
 
     override fun resolveParameter(
         pc: ParameterContext,
         ec: ExtensionContext,
     ): Any {
+        if (pc.parameter.type == SeededFixtureGenerator::class.java) {
+            return seededFixtureGenerator(ec)
+        }
         if (isScimUsersParameter(pc)) {
             return ec.getStore(NS).get(SCIM_USERS)
                 ?: throw ExtensionConfigurationException(
@@ -97,6 +104,16 @@ class KcEnvironmentExtension :
                     "Unsupported parameter: $type",
                 )
         }
+    }
+
+    private fun seededFixtureGenerator(context: ExtensionContext): SeededFixtureGenerator {
+        val seed = System.getProperty("test.seed").toLong()
+
+        return context.getStore(NS).computeIfAbsent(
+            "seeded-fixture-generator:${context.uniqueId}",
+            { SeededFixtureGenerator(seed, context.uniqueId) },
+            SeededFixtureGenerator::class.java,
+        )
     }
 
     private fun isScimUsersParameter(pc: ParameterContext): Boolean {

@@ -20,7 +20,6 @@ import org.keycloak.representations.idm.RealmRepresentation
 import org.keycloak.representations.idm.UserRepresentation
 import org.keycloak.util.JsonSerialization
 import java.net.URI
-import java.util.UUID
 
 /**
  * Utility wrapper around the Keycloak Admin Client used in tests.
@@ -221,6 +220,7 @@ object KcAdminClient {
     }
 
     fun createScaleTestUser(
+        fixtures: SeededFixtureGenerator,
         username: String,
         externalId: String,
         enabled: Boolean = true,
@@ -228,7 +228,7 @@ object KcAdminClient {
         roles: List<String> = listOf("reader"),
     ): UserRepresentation =
         UserRepresentation().apply {
-            id = UUID.randomUUID().toString()
+            id = fixtures.uuid().toString()
             this.username = username
             this.email = email
             isEnabled = enabled
@@ -249,6 +249,7 @@ object KcAdminClient {
         }
 
     fun addScaleTestUsers(
+        fixtures: SeededFixtureGenerator,
         env: KcEnvironment,
         kcConfig: KcConfig,
         realmName: String,
@@ -266,6 +267,7 @@ object KcAdminClient {
         val users =
             List(userCount) { index ->
                 createScaleTestUser(
+                    fixtures = fixtures,
                     username = "benchmark-${index.toString().padStart(7, '0')}@$orgAlias.no",
                     externalId = "benchmark-$index",
                     enabled = index % 2 == 0,

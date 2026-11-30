@@ -15,6 +15,7 @@ import no.novari.test.common.fixture.TestStrings.Realms
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
+import no.novari.test.common.utils.SeededFixtureGenerator
 import no.novari.test.integration.utils.KcFlow.loginWithMicrosoftScimUser
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -25,7 +26,6 @@ import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import java.util.UUID
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(KcEnvironmentExtension::class)
@@ -45,10 +45,11 @@ class ProvisionedTest {
     fun provisionUsers(
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         users =
             listOf(Orgs.TELEMARK, Orgs.ROGALAND).associateWith { orgAlias ->
-                List(2) { ScimFlow.randomUser(orgAlias) }
+                List(2) { ScimFlow.randomUser(fixtures, orgAlias) }
             }
 
         users.forEach { (orgAlias, orgUsers) ->
@@ -275,6 +276,7 @@ class ProvisionedTest {
         orgAlias: String,
         env: KcEnvironment,
         kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
     ) {
         val (kc, realmRes) = KcAdminClient.connect(env, realm)
         val coreUrn = "urn:ietf:params:scim:schemas:core:2.0:User"
@@ -375,7 +377,7 @@ class ProvisionedTest {
                 val entraCoreUserAttributes =
                     JsonObject(
                         mapOf(
-                            "$coreUrn:externalId" to JsonPrimitive(UUID.randomUUID().toString()),
+                            "$coreUrn:externalId" to JsonPrimitive(fixtures.uuid().toString()),
                         ),
                     )
 
