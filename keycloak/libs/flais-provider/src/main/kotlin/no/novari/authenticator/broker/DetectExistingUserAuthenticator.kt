@@ -55,7 +55,7 @@ class DetectExistingUserAuthenticator : IdpDetectExistingBrokerUserAuthenticator
         val requiredRole = context.realm.getRole(requiredRoleName)
         val user = context.session.users().getUserById(context.realm, existingUser.existingUserId)
 
-        if (requiredRole == null || user == null || !user.hasRole(requiredRole)) {
+        if (requiredRole == null || user == null || !user.isEnabled || !user.hasRole(requiredRole)) {
             reject(context, errorMessageKey)
             return
         }
