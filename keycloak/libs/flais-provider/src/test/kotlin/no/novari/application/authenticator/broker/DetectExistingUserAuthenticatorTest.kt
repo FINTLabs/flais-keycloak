@@ -9,6 +9,7 @@ import io.mockk.verifyOrder
 import jakarta.ws.rs.core.Response
 import no.novari.authenticator.broker.DetectExistingUserAuthenticator
 import no.novari.authenticator.broker.DetectExistingUserAuthenticatorConfig
+import no.novari.utils.BrokerLoginFailureReasons
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,6 +27,7 @@ import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticato
 import org.keycloak.authentication.authenticators.broker.util.ExistingUserInfo
 import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext
 import org.keycloak.broker.provider.BrokeredIdentityContext
+import org.keycloak.events.Details
 import org.keycloak.events.Errors
 import org.keycloak.forms.login.LoginFormsProvider
 import org.keycloak.models.AuthenticatorConfigModel
@@ -137,6 +139,7 @@ class DetectExistingUserAuthenticatorTest {
         every { user.username } returns "test-user"
         every { users.getUserByUsername(realm, "test-user") } returns user
         every { users.getUserById(realm, "user-id-1") } returns user
+        every { user.isEnabled } returns true
         every { user.hasRole(scimManagedRole) } returns scimManaged
 
         return ExistingUserInfo(
@@ -146,8 +149,13 @@ class DetectExistingUserAuthenticatorTest {
         ).serialize()
     }
 
-    private fun verifyRejected(errorMessageKey: String = "userNotAllowed") {
-        verify(exactly = 1) { context.event.error(Errors.USER_NOT_FOUND) }
+    private fun verifyRejected(
+        reason: String = Errors.USER_NOT_FOUND,
+        errorMessageKey: String = "userNotAllowed",
+    ) {
+        verify(exactly = 1) {
+            context.event.detail(Details.REASON, reason).error(Errors.ACCESS_DENIED)
+        }
         verify(exactly = 1) { form.setError(errorMessageKey) }
         verify(exactly = 1) {
             form.createErrorPage(Response.Status.FORBIDDEN)
@@ -254,7 +262,7 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verifyRejected()
+        verifyRejected(BrokerLoginFailureReasons.MISSING_USERNAME)
         verify(exactly = 0) {
             users.getUserByUsername(any(), any())
         }
@@ -266,7 +274,7 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verifyRejected()
+        verifyRejected(BrokerLoginFailureReasons.MISSING_USERNAME)
         verify(exactly = 0) {
             users.getUserByUsername(any(), any())
         }
@@ -278,7 +286,7 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verifyRejected()
+        verifyRejected(BrokerLoginFailureReasons.MISSING_USERNAME)
         verify(exactly = 0) {
             users.getUserByUsername(any(), any())
         }
@@ -304,7 +312,7 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verifyRejected("userNotAllowed")
+        verifyRejected(errorMessageKey = "userNotAllowed")
     }
 
     @Test
@@ -313,7 +321,17 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verifyRejected()
+        verifyRejected(BrokerLoginFailureReasons.REQUIRED_ROLE_MISSING)
+    }
+
+    @Test
+    fun `authenticate - disabled existing user should reject`() {
+        mockExistingUser()
+        every { existingUser.isEnabled } returns false
+
+        authenticator.authenticate(context)
+
+        verifyRejected(Errors.USER_DISABLED)
     }
 
     @Test
@@ -323,7 +341,7 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verifyRejected()
+        verifyRejected(BrokerLoginFailureReasons.REQUIRED_ROLE_NOT_FOUND)
     }
 
     @Test
@@ -342,7 +360,7 @@ class DetectExistingUserAuthenticatorTest {
 
         authenticator.action(context)
 
-        verifyRejected()
+        verifyRejected(BrokerLoginFailureReasons.REQUIRED_ROLE_MISSING)
     }
 
     @Test
@@ -388,7 +406,9 @@ class DetectExistingUserAuthenticatorTest {
             authSession.setAuthNote(EXISTING_USER_INFO, expectedUserInfo)
         }
         verify(exactly = 1) { context.success() }
-        verify(exactly = 1) { context.event.error(Errors.USER_NOT_FOUND) }
+        verify(exactly = 1) {
+            context.event.detail(Details.REASON, BrokerLoginFailureReasons.REQUIRED_ROLE_MISSING).error(Errors.ACCESS_DENIED)
+        }
         verify(exactly = 1) {
             context.failure(AuthenticationFlowError.INVALID_USER, response)
         }
