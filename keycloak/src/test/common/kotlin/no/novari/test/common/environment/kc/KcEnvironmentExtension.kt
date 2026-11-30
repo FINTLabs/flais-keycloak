@@ -11,7 +11,6 @@ import no.novari.test.common.utils.ConfigLoader
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow
 import no.novari.test.common.utils.ScimFlow.ScimUser
-import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.ExtensionConfigurationException
 import org.junit.jupiter.api.extension.ExtensionContext
@@ -22,10 +21,7 @@ import java.lang.reflect.ParameterizedType
 
 class KcEnvironmentExtension :
     BeforeAllCallback,
-    AfterAllCallback,
     ParameterResolver {
-    override fun afterAll(context: ExtensionContext) = Unit
-
     override fun beforeAll(context: ExtensionContext) {
         val store = store(context)
 
