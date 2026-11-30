@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -151,7 +152,30 @@ fun JvmTestSuite.addSuiteSources(name: String) {
     }
 }
 
+val testSeed = providers.gradleProperty("testSeed").orNull ?: SecureRandom().nextLong().toString()
+
+fun Test.configureSeededFixtureGenerator(seed: String) {
+    require(seed.toLongOrNull() != null) { "testSeed must be a signed 64-bit integer: $seed" }
+
+    systemProperty("test.seed", seed)
+    val seedFile =
+        layout.buildDirectory
+            .file("test-results/$name/seed.txt")
+            .get()
+            .asFile
+
+    doFirst {
+        seedFile.parentFile.mkdirs()
+        seedFile.writeText("$seed\n")
+        logger.lifecycle("Test fixture seed: $seed (replay with -PtestSeed=$seed)")
+    }
+}
+
 tasks.withType<Test>().configureEach {
+    systemProperty(
+        "junit.jupiter.testmethod.order.default",
+        "org.junit.jupiter.api.MethodOrderer\$MethodName",
+    )
     systemProperty("org.slf4j.simpleLogger.defaultLogLevel", "debug")
     systemProperty("project.rootDir", rootProject.projectDir.absolutePath)
 
@@ -201,9 +225,15 @@ testing {
             commonTestSources()
             addSuiteSources("integration")
 
+            dependencies {
+                implementation(project(":libs:flais-provider"))
+            }
+
             targets {
                 all {
                     testTask.configure {
+                        configureSeededFixtureGenerator(testSeed)
+
                         description = "Runs integration tests."
                         group = "verification"
                     }
@@ -222,6 +252,8 @@ testing {
             targets {
                 all {
                     testTask.configure {
+                        configureSeededFixtureGenerator(testSeed)
+
                         description = "Runs system tests."
                         group = "verification"
 

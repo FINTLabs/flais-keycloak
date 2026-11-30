@@ -151,6 +151,15 @@ jobs:
       - name: Run Integration Tests
         run: ./gradlew integrationTest --stacktrace --configuration-cache
 
+      - name: Read integration test seed
+        id: integration-seed
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f build/test-results/integrationTest/seed.txt ]]; then
+            echo "seed=$(cat build/test-results/integrationTest/seed.txt)" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Generate Code Coverage Report
         run: ./gradlew koverIntegrationXmlReport --stacktrace
 
@@ -171,6 +180,7 @@ jobs:
         if: always()
         with:
           name: Integration Test Reports
+          report-title: "Integration tests — seed: ${{ steps.integration-seed.outputs.seed || 'unavailable' }}"
           path: "keycloak/build/test-results/integrationTest/*.xml"
           reporter: java-junit
 
@@ -207,11 +217,21 @@ jobs:
       - name: Run System Tests
         run: ./gradlew systemTest --stacktrace --configuration-cache
 
+      - name: Read system test seed
+        id: system-seed
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f build/test-results/systemTest/seed.txt ]]; then
+            echo "seed=$(cat build/test-results/systemTest/seed.txt)" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: System Test Reports
         uses: dorny/test-reporter@v3.2.0
         if: always()
         with:
           name: System Test Reports
+          report-title: "System tests — seed: ${{ steps.system-seed.outputs.seed || 'unavailable' }}"
           path: "keycloak/build/test-results/systemTest/*.xml"
           reporter: java-junit
 
