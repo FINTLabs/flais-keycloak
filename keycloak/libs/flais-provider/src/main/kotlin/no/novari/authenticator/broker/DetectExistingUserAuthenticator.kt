@@ -8,6 +8,7 @@ import org.keycloak.authentication.authenticators.broker.IdpDetectExistingBroker
 import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext
 import org.keycloak.broker.provider.BrokeredIdentityContext
 import org.keycloak.events.Errors
+import org.keycloak.models.AuthenticatorConfigModel
 
 class DetectExistingUserAuthenticator : IdpDetectExistingBrokerUserAuthenticator() {
     override fun authenticateImpl(
@@ -22,26 +23,16 @@ class DetectExistingUserAuthenticator : IdpDetectExistingBrokerUserAuthenticator
         val username = getUsername(context, serializedCtx, brokerContext)
 
         val errorMessageKey =
-            context.authenticatorConfig
-                ?.config
-                ?.get(DetectExistingUserAuthenticatorConfig.ERROR_MESSAGE_KEY)
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: throw AuthenticationFlowException(
-                    DetectExistingUserAuthenticatorConfig.MISSING_ERROR_MESSAGE_KEY_MESSAGE,
-                    AuthenticationFlowError.INTERNAL_ERROR,
-                )
+            context.authenticatorConfig.requiredValue(
+                DetectExistingUserAuthenticatorConfig.ERROR_MESSAGE_KEY,
+                DetectExistingUserAuthenticatorConfig.MISSING_ERROR_MESSAGE_KEY_MESSAGE,
+            )
 
         val requiredRoleName =
-            context.authenticatorConfig
-                ?.config
-                ?.get(DetectExistingUserAuthenticatorConfig.REQUIRED_ROLE)
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: throw AuthenticationFlowException(
-                    DetectExistingUserAuthenticatorConfig.MISSING_REQUIRED_ROLE_MESSAGE,
-                    AuthenticationFlowError.INTERNAL_ERROR,
-                )
+            context.authenticatorConfig.requiredValue(
+                DetectExistingUserAuthenticatorConfig.REQUIRED_ROLE,
+                DetectExistingUserAuthenticatorConfig.MISSING_REQUIRED_ROLE_MESSAGE,
+            )
 
         if (username.isNullOrBlank()) {
             reject(context, errorMessageKey)
@@ -84,6 +75,20 @@ class DetectExistingUserAuthenticator : IdpDetectExistingBrokerUserAuthenticator
     ) {
         authenticateImpl(context, serializedCtx, brokerContext)
     }
+
+    private fun AuthenticatorConfigModel?.requiredValue(
+        key: String,
+        missingValueMessage: String,
+    ): String =
+        this
+            ?.config
+            ?.get(key)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw AuthenticationFlowException(
+                missingValueMessage,
+                AuthenticationFlowError.INTERNAL_ERROR,
+            )
 
     private fun reject(
         context: AuthenticationFlowContext,
