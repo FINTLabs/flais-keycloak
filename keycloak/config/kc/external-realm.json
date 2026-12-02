@@ -201,6 +201,7 @@
   "clients": [
     {
       "clientId": "flais-keycloak-demo",
+      "baseUrl": "http://localhost:3000",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -208,7 +209,10 @@
       "serviceAccountsEnabled": false,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "attributes": {},
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "logout.confirmation.enabled": "true"
+      },
       "redirectUris": [
         "http://localhost*"
       ],

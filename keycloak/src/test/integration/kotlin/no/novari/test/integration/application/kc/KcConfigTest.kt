@@ -91,10 +91,16 @@ class KcConfigTest {
     // --- Per-client flags and attributes -------------------------------------
 
     @Test
-    fun `flais-keycloak-demo should have common flags and empty attributes`(kcConfig: KcConfig) {
+    fun `flais-keycloak-demo should require PKCE and show logout confirmation`(kcConfig: KcConfig) {
         kcConfig.requireClient(Clients.FLAIS_KEYCLOAK_DEMO).also { c ->
             assertCommonFlags(c)
-            assertEquals(emptyMap<String, String>(), c.attributes)
+            assertEquals(
+                mapOf(
+                    "pkce.code.challenge.method" to "S256",
+                    "logout.confirmation.enabled" to "true",
+                ),
+                c.attributes,
+            )
         }
     }
 

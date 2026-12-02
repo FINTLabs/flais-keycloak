@@ -16,14 +16,14 @@ keycloak
     onLoad: "check-sso",
     scope: "organization:*",
   })
-  .then((authenticated) => {
-    if (authenticated) {
-      createRoot(document.getElementById("root")!).render(
-        <StrictMode>
-          <App keycloak={keycloak} />
-        </StrictMode>,
-      );
-    } else {
-      keycloak.login();
-    }
+  .then(() => {
+    createRoot(document.getElementById("root")!).render(
+      <StrictMode>
+        <App keycloak={keycloak} />
+      </StrictMode>,
+    );
+  })
+  .catch(() => {
+    document.getElementById("root")!.textContent =
+      "Unable to connect to Keycloak. Please reload to try again.";
   });
