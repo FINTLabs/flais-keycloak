@@ -8,6 +8,7 @@ import no.novari.test.common.fixture.TestStrings.Idps
 import no.novari.test.common.fixture.TestStrings.Orgs
 import no.novari.test.common.fixture.TestStrings.Pages
 import no.novari.test.common.fixture.TestStrings.Realms
+import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.integration.utils.KcContextParser
 import no.novari.test.integration.utils.KcFlow.continueFromIdpSelector
 import no.novari.test.integration.utils.KcFlow.continueFromOrgRemember
@@ -25,13 +26,72 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.NullAndEmptySource
 import org.junit.jupiter.params.provider.ValueSource
+import org.keycloak.admin.client.CreatedResponseUtil
+import org.keycloak.representations.idm.AuthenticatorConfigRepresentation
 import java.util.concurrent.TimeUnit
 
 @ExtendWith(KcEnvironmentExtension::class)
 class OrgRememberUiAuthenticatorTest {
+    @ParameterizedTest
+    @CsvSource(
+        "IDPORTEN|",
+        "IdPoRtEn|",
+        " , unused, IdPoRtEn, , |",
+        "IDPORTEN|telemark",
+        "IdPoRtEn|telemark",
+        " , unused, IdPoRtEn, , |telemark",
+        delimiter = '|',
+    )
+    fun `configured aliases skip confirmation regardless of case and preserve remembered preference`(
+        skippedAliases: String,
+        previousOrg: String?,
+        env: KcEnvironment,
+    ) {
+        val client = KcHttpClient.create()
+        if (previousOrg != null) rememberOrganization(env, client, previousOrg)
+        val (admin, realm) = KcAdminClient.connect(env, Realms.EXTERNAL)
+
+        admin.use {
+            val flows = realm.flows()
+            val execution =
+                flows
+                    .getExecutions("flais-browser - Organization")
+                    .single { it.providerId == "org-remember-ui-authenticator" }
+            val config =
+                AuthenticatorConfigRepresentation().apply {
+                    alias = "test-remember-skip-aliases"
+                    this.config = mapOf(OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES to skippedAliases)
+                }
+            val configId =
+                flows.newExecutionConfig(execution.id, config).use { response ->
+                    assertEquals(201, response.status)
+                    CreatedResponseUtil.getCreatedId(response)
+                }
+
+            try {
+                openRememberStep(env, client, Orgs.IDPORTEN).use { response ->
+                    assertEquals(303, response.code)
+                    assertTrue(response.header("Location").orEmpty().contains("/realms/${Realms.EXTERNAL}/broker/${Idps.IDPORTEN}/"))
+                    assertTrue(
+                        response.headers.values("Set-Cookie").none {
+                            it.startsWith("${cookieName(Clients.FLAIS_KEYCLOAK_DEMO)}=")
+                        },
+                    )
+                }
+                assertDefaultOrganization(env, client, Clients.FLAIS_KEYCLOAK_DEMO, previousOrg ?: "")
+                openRememberStep(env, client, Orgs.ROGALAND).use { response ->
+                    assertEquals(Pages.FLAIS_ORG_REMEMBER, pageContext(response)?.pageId)
+                }
+            } finally {
+                flows.removeAuthenticatorConfig(configId)
+            }
+        }
+    }
+
     @ParameterizedTest
     @MethodSource("confirmationCases")
     fun `missing remembered cookie shows confirmation`(

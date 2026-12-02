@@ -18,6 +18,10 @@ class OrgRememberUiAuthenticator : Authenticator {
     override fun authenticate(context: AuthenticationFlowContext) {
         val organization =
             selectedOrganization(context) ?: return context.failure("No permitted organization selected")
+        if (isSkippedOrganization(context, organization)) {
+            context.success()
+            return
+        }
         val rememberedOrg = OrgRememberCookie.read(context)
         if (rememberedOrg == organization.alias) {
             logger.debugf(
@@ -40,6 +44,10 @@ class OrgRememberUiAuthenticator : Authenticator {
     override fun action(context: AuthenticationFlowContext) {
         val organization =
             selectedOrganization(context) ?: return context.failure("No permitted organization selected")
+        if (isSkippedOrganization(context, organization)) {
+            context.success()
+            return
+        }
         val rememberOrg =
             context.httpRequest.decodedFormParameters
                 .getFirst("remember_org")
@@ -72,6 +80,18 @@ class OrgRememberUiAuthenticator : Authenticator {
         )
         context.success()
     }
+
+    private fun isSkippedOrganization(
+        context: AuthenticationFlowContext,
+        organization: OrganizationModel,
+    ): Boolean =
+        context.authenticatorConfig
+            ?.config
+            ?.get(OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES)
+            ?.split(',')
+            ?.map { it.trim().lowercase() }
+            ?.filter(String::isNotEmpty)
+            ?.contains(organization.alias.lowercase()) == true
 
     private fun getCookieMaxAge(context: AuthenticationFlowContext): Int {
         val configuredDays =
