@@ -35,9 +35,9 @@ export const Default: Story = {
     await expect(restart).toHaveAttribute("href", "#restart-login");
     await expect(continueLogin).toHaveAttribute("href", "#continue-login");
     await userEvent.tab();
-    await expect(restart).toHaveFocus();
-    await userEvent.tab();
     await expect(continueLogin).toHaveFocus();
+    await userEvent.tab();
+    await expect(restart).toHaveFocus();
   },
 };
 

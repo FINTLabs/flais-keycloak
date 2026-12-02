@@ -10,7 +10,7 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       pageExpiredTitle: "Siden er utløpt",
       pageExpiredSubtitle:
         "Denne innloggingssiden er ikke lenger gyldig. Start innloggingen på nytt, eller fortsett der du slapp.",
-      pageExpiredRestart: "Start innloggingen på nytt",
+      pageExpiredRestart: "Logg inn på nytt",
       pageExpiredContinue: "Fortsett innloggingen",
       errorSubtitle: "Vi kunne ikke fullføre innloggingen din",
       chooseIdp: "Velg identitetsleverandør",
