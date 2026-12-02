@@ -31,6 +31,42 @@ import kotlin.collections.orEmpty
 @PwTest
 class FlaisLoginThemeTest {
     @TestTemplate
+    fun `stale login action displays FlaisPageExpired and continue resumes current step`(
+        env: KcEnvironment,
+        session: PwEnvironment.Session,
+    ) {
+        val page = session.page
+        openExpiredLoginPage(env, page)
+
+        page.locator("#loginContinueLink").click()
+
+        assertThat(page.locator("#login-title")).hasText("Choose identity provider")
+
+        PwFlow.continueFromIdpSelector(page, Idps.ENTRA_TELEMARK)
+
+        assertThat(page.locator("input[name='username']")).isVisible()
+    }
+
+    @TestTemplate
+    fun `stale login action displays FlaisPageExpired and restart returns to organization selection`(
+        env: KcEnvironment,
+        session: PwEnvironment.Session,
+    ) {
+        val page = session.page
+        openExpiredLoginPage(env, page)
+
+        page.locator("#loginRestartLink").click()
+
+        assertThat(page.locator("#login-title")).hasText("Choose affiliation")
+        assertThat(page.locator("#selected_org")).hasValue("")
+
+        PwFlow.continueFromOrgSelector(page, Orgs.TELEMARK_DISPLAY_NAME)
+        PwFlow.submit(page)
+
+        assertThat(page.locator("#login-title")).hasText("Choose identity provider")
+    }
+
+    @TestTemplate
     fun `login works with org selector`(
         env: KcEnvironment,
         session: PwEnvironment.Session,
@@ -494,6 +530,24 @@ class FlaisLoginThemeTest {
         assertThat(page.locator("#kc-error-message")).hasAttribute("role", "alert")
         assertThat(page.getByTestId("remember-org-form")).hasCount(0)
         assertTrue(session.context().cookies().none { it.name == cookieName(Clients.FLAIS_KEYCLOAK_DEMO) })
+    }
+
+    private fun openExpiredLoginPage(
+        env: KcEnvironment,
+        page: Page,
+    ) {
+        PwFlow.navigateToLogin(env, page, Clients.FLAIS_KEYCLOAK_DEMO)
+        val staleAction = requireNotNull(page.locator("form").first().getAttribute("action"))
+        PwFlow.continueFromOrgSelector(page, Orgs.TELEMARK_DISPLAY_NAME)
+        PwFlow.submit(page)
+        assertThat(page.locator("#login-title")).hasText("Choose identity provider")
+
+        page.navigate(staleAction)
+
+        assertThat(page.locator("#login-title")).hasText("Page has expired")
+        assertThat(page.locator("#kc-page-expired")).isVisible()
+        assertThat(page.locator("#loginRestartLink")).hasText("Restart sign-in")
+        assertThat(page.locator("#loginContinueLink")).hasText("Continue sign-in")
     }
 
     private fun openRememberConfirmation(
