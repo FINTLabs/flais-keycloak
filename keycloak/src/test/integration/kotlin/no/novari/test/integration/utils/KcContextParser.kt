@@ -84,10 +84,14 @@ object KcContextParser {
             objRegex.find(html)?.groupValues?.get(1)
                 ?: error("Could not extract kcContext from HTML")
 
+        val commentsOrStrings =
+            Regex(
+                pattern = """("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|/\*.*?\*/|//[^\r\n]*""",
+                options = setOf(RegexOption.DOT_MATCHES_ALL),
+            )
         val cleaned =
             rawObj
-                .replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
-                .replace(Regex("(?<!:)//.*?$", RegexOption.MULTILINE), "")
+                .replace(commentsOrStrings) { match -> match.groups[1]?.value ?: "" }
                 .replace(Regex(""",\s*([}\]])"""), "$1")
 
         val json = Json { ignoreUnknownKeys = true }
