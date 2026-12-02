@@ -244,7 +244,7 @@ class FlaisLoginThemeTest {
     ) {
         val page = session.page
 
-        navigateToLogout(env, page)
+        navigateToLogout(env, page, Clients.FLAIS_KEYCLOAK_DEMO_TELEMARK)
 
         assertThat(page.locator("#login-title"))
             .hasText("Sign out")
@@ -523,12 +523,13 @@ class FlaisLoginThemeTest {
     private fun navigateToLogout(
         env: KcEnvironment,
         page: Page,
+        clientId: String = Clients.FLAIS_KEYCLOAK_DEMO,
     ) {
         val baseUrl = env.keycloakServiceUrl().trimEnd('/')
 
         page.navigate(
             "$baseUrl/realms/external/protocol/openid-connect/logout" +
-                "?client_id=${Clients.FLAIS_KEYCLOAK_DEMO}",
+                "?client_id=$clientId",
         )
     }
 }
