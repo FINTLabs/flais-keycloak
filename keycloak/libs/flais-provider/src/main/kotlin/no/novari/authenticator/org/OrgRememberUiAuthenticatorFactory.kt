@@ -34,10 +34,19 @@ class OrgRememberUiAuthenticatorFactory :
     override fun isUserSetupAllowed(): Boolean = false
 
     override fun getHelpText(): String =
-        "Requires an explicit choice to remember or forget the selected organization before redirecting to the identity provider."
+        "Requires an explicit choice to remember or forget the selected organization before redirecting to the identity provider, " +
+            "unless its alias is configured to skip confirmation."
 
     override fun getConfigProperties(): List<ProviderConfigProperty> =
         listOf(
+            ProviderConfigProperty().apply {
+                name = OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES
+                label = "Skip organization aliases"
+                type = ProviderConfigProperty.STRING_TYPE
+                helpText = "Comma-separated organization aliases that skip the remember confirmation, for example org-a,org-b. " +
+                    "Matches are exact and case-insensitive." +
+                    "Skipped organizations do not change the remembered organization cookie. Leave empty to skip none."
+            },
             ProviderConfigProperty().apply {
                 name = OrgRememberUiAuthenticatorConfig.COOKIE_MAX_AGE_DAYS
                 label = "Remember organization lifetime (days)"

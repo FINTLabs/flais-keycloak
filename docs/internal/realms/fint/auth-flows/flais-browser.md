@@ -46,11 +46,16 @@ This setting does not change the remember confirmation execution.
 
 ### FLAIS Remember Organization Confirmation
 
-| Setting                               | Key                | Default | Purpose                                       |
-| ------------------------------------- | ------------------ | ------- | --------------------------------------------- |
-| Remember organization lifetime (days) | `cookieMaxAgeDays` | `30`    | Lifetime of the saved organization preference |
+| Setting                               | Key                       | Default | Purpose                                                 |
+| ------------------------------------- | ------------------------- | ------- | ------------------------------------------------------- |
+| Skip organization aliases             | `skipOrganizationAliases` | Empty   | Comma-separated aliases that skip remember confirmation |
+| Remember organization lifetime (days) | `cookieMaxAgeDays`        | `30`    | Lifetime of the saved organization preference           |
 
 Accepts positive whole days from `1` to `24855`.
+For skipped organizations, enter aliases such as `org-a,org-b`. Matching is exact
+and case-insensitive.
+Skipped organizations continue without confirmation and leave any existing
+remembered organization cookie unchanged. An empty list skips none.
 
 ### Notes
 
@@ -133,8 +138,8 @@ sequenceDiagram
 
   KC->>ORM: authenticate()
   ORM->>ORM: Validate selected org is still allowed
-  ORM->>ORM: Read remembered cookie for client
-  alt Cookie matches selected org
+  ORM->>ORM: Check configured skip aliases and remembered cookie for client
+  alt Selected alias is skipped or cookie matches selected org
     ORM->>KC: success()
   else Cookie missing or selected org changed
     ORM->>U: show remember organization confirmation

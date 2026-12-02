@@ -109,6 +109,70 @@ class OrgRememberUiAuthenticatorTest {
         verify(exactly = 0) { httpResponse.setCookieIfAbsent(any()) }
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "authenticate|org-1||org-1",
+        "authenticate|org-2, org-1, org-3||org-1",
+        "authenticate| , org-1, , org-1, ||org-1",
+        "authenticate|ORG-1||org-1",
+        "authenticate|org-1||ORG-1",
+        "authenticate|org-2, oRg-1, org-3||OrG-1",
+        "action|org-1||org-1",
+        "action|org-2, org-1, org-3|true|org-1",
+        "action|org-1|false|org-1",
+        "action|org-1|invalid|org-1",
+        "action|ORG-1||org-1",
+        "action|org-1|true|ORG-1",
+        "action|org-2, oRg-1, org-3|false|OrG-1",
+        delimiter = '|',
+    )
+    fun `configured aliases skip confirmation without changing cookies`(
+        entryPoint: String,
+        skippedAliases: String,
+        choice: String?,
+        selectedAlias: String,
+    ) {
+        every { organization.alias } returns selectedAlias
+        every { context.authenticatorConfig } returns
+            AuthenticatorConfigModel().apply {
+                config = mapOf(OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES to skippedAliases)
+            }
+        every { httpRequest.httpHeaders.cookies } returns
+            mapOf(cookieName("client-a") to Cookie.Builder(cookieName("client-a")).value("previous-org").build())
+        every { httpRequest.decodedFormParameters } returns
+            MultivaluedHashMap<String, String>().apply {
+                if (choice != null) putSingle("remember_org", choice)
+            }
+
+        if (entryPoint == "authenticate") authenticator.authenticate(context) else authenticator.action(context)
+
+        verify(exactly = 1) { context.success() }
+        verify(exactly = 0) { context.form() }
+        verify(exactly = 0) { context.challenge(any()) }
+        verify(exactly = 0) { httpResponse.setCookieIfAbsent(any()) }
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" , , ", "org-2,org-3", "org-id-1", "org", "org-10", "prefix-org-1"])
+    fun `authenticate - empty or nonmatching skip aliases still show confirmation`(skippedAliases: String?) {
+        every { context.authenticatorConfig } returns
+            AuthenticatorConfigModel().apply {
+                config =
+                    if (skippedAliases == null) {
+                        emptyMap()
+                    } else {
+                        mapOf(OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES to skippedAliases)
+                    }
+            }
+
+        authenticator.authenticate(context)
+
+        verify(exactly = 1) { context.challenge(formResponse) }
+        verify(exactly = 0) { context.success() }
+        verify(exactly = 0) { httpResponse.setCookieIfAbsent(any()) }
+    }
+
     @Test
     fun `authenticate - matching remembered alias skips confirmation`() {
         every { httpRequest.httpHeaders.cookies } returns
@@ -139,6 +203,10 @@ class OrgRememberUiAuthenticatorTest {
         entryPoint: String,
         selectedOrgId: String?,
     ) {
+        every { context.authenticatorConfig } returns
+            AuthenticatorConfigModel().apply {
+                config = mapOf(OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES to organization.alias)
+            }
         every { authSession.getAuthNote(Details.ORG_ID) } returns selectedOrgId
         every { httpRequest.httpHeaders.cookies } returns
             mapOf(cookieName("client-a") to Cookie.Builder(cookieName("client-a")).value(organization.alias).build())

@@ -3,12 +3,14 @@ package no.novari.test.system.e2e.theme
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import no.novari.authenticator.org.OrgRememberUiAuthenticatorConfig
 import no.novari.test.common.annotations.PwTest
 import no.novari.test.common.environment.kc.KcEnvironment
 import no.novari.test.common.environment.pw.PwEnvironment
 import no.novari.test.common.fixture.TestStrings.Clients
 import no.novari.test.common.fixture.TestStrings.Idps
 import no.novari.test.common.fixture.TestStrings.Orgs
+import no.novari.test.common.fixture.TestStrings.Realms
 import no.novari.test.common.fixture.TestStrings.Uris
 import no.novari.test.common.utils.KcAdminClient
 import no.novari.test.common.utils.ScimFlow.ScimUser
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.TestTemplate
 import org.keycloak.admin.client.CreatedResponseUtil
+import org.keycloak.representations.idm.AuthenticatorConfigRepresentation
 import org.keycloak.representations.idm.ClientRepresentation
 import java.util.regex.Pattern
 import kotlin.collections.any
@@ -347,6 +350,71 @@ class FlaisLoginThemeTest {
 
         assertThat(page.locator("input[name='username']")).isVisible()
         assertThat(page.getByTestId("remember-org-form")).hasCount(0)
+    }
+
+    @TestTemplate
+    fun `configured mixed case alias skips confirmation and login preserves remembered organization`(
+        env: KcEnvironment,
+        session: PwEnvironment.Session,
+        scimUsers: List<ScimUser>,
+    ) {
+        val page = session.page
+        val clientId = Clients.FLAIS_KEYCLOAK_DEMO
+        val rememberCookieName = cookieName(clientId)
+        val user =
+            scimUsers.single { user ->
+                user.emails.orEmpty().any { it.value.endsWith("@${Orgs.ROGALAND}.no") }
+            }
+        val (admin, realm) = KcAdminClient.connect(env, Realms.EXTERNAL)
+
+        admin.use {
+            val flows = realm.flows()
+            val execution =
+                flows
+                    .getExecutions("flais-browser - Organization")
+                    .single { it.providerId == "org-remember-ui-authenticator" }
+            val config =
+                AuthenticatorConfigRepresentation().apply {
+                    alias = "test-remember-skip-aliases-e2e"
+                    this.config = mapOf(OrgRememberUiAuthenticatorConfig.SKIP_ORGANIZATION_ALIASES to " , unused, RoGaLaNd, , ")
+                }
+            val configId =
+                flows.newExecutionConfig(execution.id, config).use { response ->
+                    assertEquals(201, response.status)
+                    CreatedResponseUtil.getCreatedId(response)
+                }
+
+            try {
+                PwFlow.navigateToLogin(env, page, clientId)
+                PwFlow.continueFromOrgSelector(page, Orgs.ROGALAND_DISPLAY_NAME)
+                PwFlow.submit(page, hasRememberOrg = false)
+
+                assertThat(page.locator("input[name='username']")).isVisible()
+                assertThat(page.getByTestId("remember-org-form")).hasCount(0)
+                assertTrue(session.context().cookies().none { it.name == rememberCookieName })
+
+                openRememberConfirmation(env, page, orgName = Orgs.TELEMARK_DISPLAY_NAME)
+                PwFlow.continueFromOrgRemember(page, rememberOrg = true)
+                val rememberedCookie = session.context().cookies().single { it.name == rememberCookieName }
+                assertEquals(Orgs.TELEMARK, rememberedCookie.value)
+
+                PwFlow.navigateToLogin(env, page, clientId)
+                assertThat(page.locator("#selected_org")).hasValue(Orgs.TELEMARK_DISPLAY_NAME)
+                PwFlow.continueFromOrgSelector(page, Orgs.ROGALAND_DISPLAY_NAME)
+                PwFlow.submit(page, hasRememberOrg = false)
+
+                assertThat(page.locator("input[name='username']")).isVisible()
+                assertThat(page.getByTestId("remember-org-form")).hasCount(0)
+                PwAutoLogin.login(page, user)
+                assertCallback(env, page)
+
+                val cookieAfterLogin = session.context().cookies().single { it.name == rememberCookieName }
+                assertEquals(rememberedCookie.value, cookieAfterLogin.value)
+                assertEquals(rememberedCookie.expires, cookieAfterLogin.expires)
+            } finally {
+                flows.removeAuthenticatorConfig(configId)
+            }
+        }
     }
 
     @TestTemplate
