@@ -7,6 +7,11 @@ const { useI18n, ofTypeI18n } = i18nBuilder
   .withThemeName<ThemeName>()
   .withCustomTranslations({
     no: {
+      pageExpiredTitle: "Siden er utløpt",
+      pageExpiredSubtitle:
+        "Denne innloggingssiden er ikke lenger gyldig. Start innloggingen på nytt, eller fortsett der du slapp.",
+      pageExpiredRestart: "Logg inn på nytt",
+      pageExpiredContinue: "Fortsett innloggingen",
       errorSubtitle: "Vi kunne ikke fullføre innloggingen din",
       chooseIdp: "Velg identitetsleverandør",
       chooseIdpSubtitle: "Velg metoden du ønsker å bruke for å logge inn",
@@ -36,6 +41,11 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       chooseOrgRequired: "Velg en tilhørighet for å fortsette",
     },
     en: {
+      pageExpiredTitle: "Page has expired",
+      pageExpiredSubtitle:
+        "This sign-in page is no longer valid. Restart sign-in or continue where you left off.",
+      pageExpiredRestart: "Restart sign-in",
+      pageExpiredContinue: "Continue sign-in",
       errorSubtitle: "We could not complete your sign-in",
       chooseIdp: "Choose identity provider",
       chooseIdpSubtitle: "Choose the method you want to use to log in",

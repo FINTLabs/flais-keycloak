@@ -53,6 +53,7 @@ object KcContextParser {
     data class Url(
         @Serializable(with = HttpUrlAsStringSerializer::class)
         val loginAction: HttpUrl? = null,
+        val loginRestartFlowUrl: String? = null,
     )
 
     @Serializable

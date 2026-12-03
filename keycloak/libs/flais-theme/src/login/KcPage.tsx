@@ -11,6 +11,7 @@ import { FlaisOrgIdpSelector } from "./pages/FlaisOrgIdpSelector";
 import { FlaisError } from "./pages/FlaisError";
 import { FlaisInfo } from "./pages/FlaisInfo";
 import { FlaisLogoutConfirm } from "./pages/FlaisLogoutConfirm";
+import { FlaisPageExpired } from "./pages/FlaisPageExpired";
 const UserProfileFormFields = lazy(
   () => import("keycloakify/login/UserProfileFormFields"),
 );
@@ -26,6 +27,8 @@ export default function KcPage(props: { kcContext: KcContext }) {
     <Suspense>
       {(() => {
         switch (kcContext.pageId) {
+          case "login-page-expired.ftl":
+            return <FlaisPageExpired kcContext={kcContext} i18n={i18n} />;
           case "info.ftl":
             return <FlaisInfo kcContext={kcContext} i18n={i18n} />;
           case "logout-confirm.ftl":
