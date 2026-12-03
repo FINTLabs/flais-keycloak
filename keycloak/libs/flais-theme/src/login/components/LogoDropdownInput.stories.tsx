@@ -62,6 +62,49 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
+export const TouchScrollAndSelection: Story = {
+  args: {
+    options: Array.from({ length: 20 }, (_, index) => ({
+      id: `organization-${index + 1}`,
+      label: `Organization ${index + 1}`,
+    })),
+  },
+  play: async ({ canvas, args }) => {
+    const search = canvas.getByRole("combobox");
+    await userEvent.click(search);
+    const option = canvas.getByRole("option", { name: "Organization 1" });
+
+    const allowsScrolling = fireEvent.pointerDown(option, {
+      pointerId: 1,
+      pointerType: "touch",
+      clientY: 180,
+    });
+
+    await expect(allowsScrolling).toBe(true);
+
+    await expect(args.onChange).not.toHaveBeenCalled();
+
+    fireEvent.pointerMove(option, {
+      pointerId: 1,
+      pointerType: "touch",
+      clientY: 100,
+    });
+
+    fireEvent.pointerCancel(option, { pointerId: 1, pointerType: "touch" });
+
+    await expect(args.onChange).not.toHaveBeenCalled();
+    await expect(search).toHaveAttribute("aria-expanded", "true");
+
+    await userEvent.pointer([
+      { keys: "[TouchA>]", target: option },
+      { keys: "[/TouchA]", target: option },
+    ]);
+    await expect(search).toHaveValue("Organization 1");
+    await expect(args.onChange).toHaveBeenCalledTimes(1);
+    await expect(args.onChange).toHaveBeenLastCalledWith("organization-1");
+    await expect(search).toHaveAttribute("aria-expanded", "false");
+  },
+};
 export const KeyboardSelection: Story = {
   play: async ({ canvas, args }) => {
     const search = canvas.getByRole("combobox");
