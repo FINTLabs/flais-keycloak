@@ -346,9 +346,11 @@ const LogoDropdownInputComponent = ({
                   data-option-index={index}
                   onMouseEnter={() => setActiveIndex(index)}
                   onPointerDown={(event: PointerEvent<HTMLLIElement>) => {
-                    event.preventDefault();
-                    selectOption(option);
+                    if (event.pointerType === "mouse") {
+                      event.preventDefault();
+                    }
                   }}
+                  onClick={() => selectOption(option)}
                   className={`
                     flex w-full cursor-pointer items-center px-3 py-2.5 text-left text-base
                     focus:outline-none sm:px-4 sm:py-3
