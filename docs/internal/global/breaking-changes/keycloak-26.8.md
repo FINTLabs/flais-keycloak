@@ -20,7 +20,7 @@ managed membership. New associations default to unmanaged membership.
 
 See the [Keycloak 26.8 migration guide](https://www.keycloak.org/docs/26.8.2/upgrading/#migrating-to-26-8-0).
 
-The previous SCIM implementation read `kc.org.domain`. Removing that setting could
+The previous SCIM implementation read `kc.org.domain`. Removing that setting
 produce no desired links and cause existing federated links to be removed during
 provisioning. The updated implementation reads native organization domain mappings
 and `SCIM_LINK_IDP_ANY`, and limits unlinking to IDPs linked to the current organization.
@@ -34,9 +34,9 @@ existing links. Previously, the setting was parsed but not checked by this metho
 Continue using native Keycloak organization domain → IDP mappings. Use an
 organization attribute for IDPs that should match any valid UPN domain:
 
-| Attribute           | Value                   | Behavior                                                          |
-| ------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `SCIM_LINK_IDP`     | `true` / `false`        | Enables reconciliation. Absent or false preserves existing links. |
+| Attribute           | Value                       | Behavior                                                          |
+| ------------------- | --------------------------- | ----------------------------------------------------------------- |
+| `SCIM_LINK_IDP`     | `true` / `false`            | Enables reconciliation. Absent or false preserves existing links. |
 | `SCIM_LINK_IDP_ANY` | Comma-separated IDP aliases | Listed IDPs qualify regardless of the user's valid UPN domain.    |
 
 Example organization attributes:
@@ -48,12 +48,11 @@ Example organization attributes:
 }
 ```
 
-Store `SCIM_LINK_IDP_ANY` as one comma-separated string. Split on commas, trim
-whitespace, ignore empty entries, and deduplicate without changing alias case.
-Multiple attribute values are rejected; combine existing values into one string. Each alias must exist and be linked to the provisioning
-organization. Our supported design requires one organization per IDP; the new
+Store `SCIM_LINK_IDP_ANY` as one comma-separated string.
+Each alias must exist and be linked to the provisioning
+organization. Our supported design requires one organization per IDP. The new
 Keycloak many-to-many capability is not used. Missing or empty `SCIM_LINK_IDP_ANY`
-means no ANY override.
+means no ANY override. The reason for requiring ANY logic, is the amount of domains that come in on users, are unpredicable and change with time.
 
 The desired IDPs are the union of:
 
@@ -80,38 +79,22 @@ for request behavior.
 ## Browser login compatibility
 
 `OrgCookieAuthenticator` follows the upstream 26.8.2 cookie behavior while keeping
-the custom organization access checks. `SSO_AUTH` stores the authenticated user ID.
-If cookie validation deletes the current authentication-session root, the flow
-restarts in a fresh root and redirects instead of rendering an unusable form.
+the custom organization access checks.
 
-For native ID-Porten onboarding without email, leave the dedicated organization's
+For native ID-Porten onboarding without email, leave the dedicated organization
 domain list empty. An organization with domains uses email-domain matching for
-automatic membership; a user without email cannot satisfy that gate.
-
-The 26.8.2 trusted/verified email restriction on `idp-auto-link` applies when the
-existing account was matched by email. It does not impose an email requirement on
-username-based matches. Already-linked identities skip that first broker login
-step. See the [auto-link implementation](https://github.com/keycloak/keycloak/blob/26.8.2/services/src/main/java/org/keycloak/authentication/authenticators/broker/IdpAutoLinkAuthenticator.java)
-and [ID-Porten configuration](../../realms/fint/config/keycloak/identity-providers/id-porten.md#organization-onboarding-without-email).
+automatic membership. A user without email cannot satisfy that gate.
 
 ## Migration procedure
 
 Before upgrading a populated environment:
 
 1. Back up the database and export the relevant configuration.
-2. Inventory organization–IDP associations, `kc.org.domain` values, and domain exclusions.
-3. Collect each organization's legacy `ANY` aliases into one comma-separated
+2. Check organization–IDP associations and domains.
+3. Collect each organization legacy `ANY` IDPs into one comma-separated
    `SCIM_LINK_IDP_ANY` value before Keycloak removes the legacy setting.
 4. Deploy the compatible provider code together with the Keycloak upgrade.
-5. For no-email ID-Porten onboarding, remove placeholder domains from the dedicated
-   organization. Review native auto-membership and membership-type settings;
-   new links default to unmanaged membership.
+5. New links default to unmanaged membership. Change ID-porten to managed.
 6. Verify migrated domain mappings, routing exclusions, and organization–IDP links.
-   For fresh imports, configure native domain mappings directly rather than relying
-   on legacy `kc.org.domain` settings.
 7. Compare federated links before and after provisioning representative users,
    including outside-domain users covered by ANY and users matched by native domains.
-8. Check broker login, SSO, and no-email onboarding before resuming normal provisioning.
-
-The integration suite's `ProvisionedTest` covers ANY linking on user creation and
-preservation after UPN changes for both single- and multiple-alias configurations.
