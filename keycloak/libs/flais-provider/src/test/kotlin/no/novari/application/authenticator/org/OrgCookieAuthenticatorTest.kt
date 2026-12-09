@@ -54,6 +54,10 @@ class OrgCookieAuthenticatorTest {
 
         every { context.session } returns session
         every { context.realm } returns realm
+        every { session.authenticationSessions() } returns
+            mockk {
+                every { getRootAuthenticationSession(realm, any()) } returns mockk()
+            }
 
         return context
     }
@@ -82,6 +86,7 @@ class OrgCookieAuthenticatorTest {
 
         every { authResult.session() } returns userSession
         every { authResult.user() } returns user
+        every { user.id } returns "user-id"
         every { userSession.getNote(Constants.LOA_MAP) } returns "loa-map"
 
         every { session.getProvider(LoginProtocol::class.java, "openid-connect") } returns protocol
@@ -271,7 +276,7 @@ class OrgCookieAuthenticatorTest {
 
         authenticator.authenticate(context)
 
-        verify(exactly = 1) { authSession.setAuthNote(AuthenticationManager.SSO_AUTH, "true") }
+        verify(exactly = 1) { authSession.setAuthNote(AuthenticationManager.SSO_AUTH, "user-id") }
         verify(exactly = 1) { context.attachUserSession(userSession) }
         verify(exactly = 1) { context.success() }
         verify(exactly = 0) { context.attempted() }

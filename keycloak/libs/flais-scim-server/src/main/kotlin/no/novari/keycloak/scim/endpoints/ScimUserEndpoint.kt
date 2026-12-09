@@ -30,6 +30,7 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.core.UriBuilder
 import jakarta.ws.rs.core.UriInfo
+import no.novari.keycloak.scim.config.ConfigurationError
 import no.novari.keycloak.scim.context.ScimContext
 import no.novari.keycloak.scim.resources.FintUserExtension
 import no.novari.keycloak.scim.resources.SearchHandler
@@ -520,6 +521,8 @@ class ScimUserEndpoint(
     }
 
     private fun updateUserIdpLinking(user: UserModel) {
+        if (!scimContext.config.linkIdp) return
+
         val userPrincipalNameMatcher =
             UserPrincipalNameDomainMatcher.from(user.getFirstAttribute("userPrincipalName"))
                 ?: return
@@ -527,22 +530,41 @@ class ScimUserEndpoint(
 
         val userProvider = scimContext.session.users()
 
-        val socialProviders =
+        val organizationIdps =
             scimContext.orgProvider
                 .getIdentityProviders(scimContext.organization)
-                .filter { idp ->
-                    userPrincipalNameMatcher.matches(idp.config["kc.org.domain"])
-                }.map { it.alias }
                 .toList()
+        val organizationIdpAliases = organizationIdps.map { it.alias }.toSet()
+        val anyDomainIdpAliases = scimContext.config.linkIdpAny
+        val domains =
+            scimContext.organization.domains
+                .toList()
+                .filter { !it.identityProviderAlias.isNullOrBlank() }
+
+        if (!organizationIdpAliases.containsAll(anyDomainIdpAliases)) {
+            throw ConfigurationError("SCIM_LINK_IDP_ANY contains an IDP not linked to this organization")
+        }
+        if (domains.any { it.identityProviderAlias !in organizationIdpAliases }) {
+            throw ConfigurationError("An organization domain references an IDP not linked to this organization")
+        }
+        if (anyDomainIdpAliases.isEmpty() && domains.isEmpty()) {
+            return
+        }
+
+        val matchingIdpAliases =
+            anyDomainIdpAliases +
+                domains
+                    .filter { userPrincipalNameMatcher.matches(it.name) }
+                    .map { it.identityProviderAlias }
 
         logger.debugf(
             "Resolved federated identity links. org=%s userId=%s providerCount=%d",
             scimContext.organization.alias,
             user.id,
-            socialProviders.size,
+            matchingIdpAliases.size,
         )
 
-        socialProviders.forEach { provider ->
+        matchingIdpAliases.forEach { provider ->
             if (userProvider.getFederatedIdentity(scimContext.realm, user, provider) != null) return@forEach
             val federatedIdentity =
                 FederatedIdentityModel(
@@ -562,7 +584,7 @@ class ScimUserEndpoint(
         scimContext.session
             .users()
             .getFederatedIdentitiesStream(scimContext.realm, user)
-            .filter { !socialProviders.contains(it.identityProvider) }
+            .filter { it.identityProvider in organizationIdpAliases && it.identityProvider !in matchingIdpAliases }
             .forEach {
                 scimContext.session.users().removeFederatedIdentity(scimContext.realm, user, it.identityProvider)
                 logger.infof(

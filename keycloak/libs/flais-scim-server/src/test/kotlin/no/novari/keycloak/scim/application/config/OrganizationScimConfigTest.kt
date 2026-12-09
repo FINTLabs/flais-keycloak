@@ -124,6 +124,34 @@ class OrganizationScimConfigTest {
     }
 
     @Test
+    fun `linkIdpAny parses a comma separated value trimming and deduplicating aliases`() {
+        val config =
+            createConfig(
+                mapOf("SCIM_LINK_IDP_ANY" to listOf(" entra-main, entra-alt, ,entra-main, Entra-Case ,")),
+            )
+
+        assertEquals(setOf("entra-main", "entra-alt", "Entra-Case"), config.linkIdpAny)
+    }
+
+    @Test
+    fun `linkIdpAny is empty when absent empty or blank`() {
+        assertTrue(createConfig(emptyMap()).linkIdpAny.isEmpty())
+        listOf(emptyList(), listOf(""), listOf(" , , ")).forEach { values ->
+            assertTrue(createConfig(mapOf("SCIM_LINK_IDP_ANY" to values)).linkIdpAny.isEmpty())
+        }
+    }
+
+    @Test
+    fun `linkIdpAny rejects multiple attribute values`() {
+        val error =
+            assertThrows<ConfigurationError> {
+                createConfig(mapOf("SCIM_LINK_IDP_ANY" to listOf("entra-main", "entra-alt")))
+            }
+
+        assertEquals("SCIM_LINK_IDP_ANY must be a single comma-separated value", error.message)
+    }
+
+    @Test
     fun `emailAsUsername is true only when SCIM_EMAIL_AS_USERNAME equals true ignoring case`() {
         assertTrue(
             createConfig(
