@@ -11,6 +11,7 @@ Realm-specific settings and behavior belong in the [realm documentation](../real
 - [Architecture](architecture/README.md) — shared implementation guidance
 - [Constraints](constraints.md) — rules that apply across the system
 - [ADRs](adr/README.md) — architecture decision records
+- [Breaking changes](breaking-changes/README.md) — upgrade impacts, implementation plans, and migration procedures
 
 ## Shared tools
 
