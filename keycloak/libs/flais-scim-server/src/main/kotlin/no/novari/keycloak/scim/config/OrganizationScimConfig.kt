@@ -38,6 +38,23 @@ class OrganizationScimConfig(
 
     override val linkIdp = getAttribute("SCIM_LINK_IDP").equals("true", ignoreCase = true)
 
+    override val linkIdpAny: Set<String> =
+        organization.attributes
+            ?.get("SCIM_LINK_IDP_ANY")
+            .orEmpty()
+            .let { values ->
+                if (values.size > 1) {
+                    throw ConfigurationError("SCIM_LINK_IDP_ANY must be a single comma-separated value")
+                }
+                values
+                    .singleOrNull()
+                    .orEmpty()
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+            }
+
     override val emailAsUsername =
         getAttribute("SCIM_EMAIL_AS_USERNAME")
             .equals("true", ignoreCase = true)

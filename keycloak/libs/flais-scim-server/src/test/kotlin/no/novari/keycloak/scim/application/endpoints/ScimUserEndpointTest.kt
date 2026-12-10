@@ -11,7 +11,6 @@ import com.unboundid.scim2.common.utils.JsonUtils
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
-import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
@@ -36,6 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.keycloak.models.FederatedIdentityModel
 import org.keycloak.models.IdentityProviderModel
 import org.keycloak.models.KeycloakSession
+import org.keycloak.models.OrganizationDomainModel
 import org.keycloak.models.RealmModel
 import org.keycloak.models.RoleModel
 import org.keycloak.models.UserModel
@@ -118,18 +118,20 @@ class ScimUserEndpointTest {
         every { user.getFirstAttribute("userPrincipalName") } returns "alice.basic@telemark.no"
     }
 
+    private data class IdpFixture(
+        val alias: String,
+        val domain: String?,
+    )
+
     private fun identityProvider(
         alias: String,
-        domain: String,
-    ): IdentityProviderModel =
-        mockk {
-            every { this@mockk.alias } returns alias
-            every { config } returns mapOf("kc.org.domain" to domain)
-        }
+        domain: String? = null,
+    ) = IdpFixture(alias, domain)
 
     private fun createUserWithLinking(
         userPrincipalName: String?,
-        idps: List<IdentityProviderModel>,
+        idps: List<IdpFixture>,
+        anyAliases: Set<String> = emptySet(),
         email: String? = "alice.basic@telemark.no",
     ): Response {
         val scimUser =
@@ -151,7 +153,17 @@ class ScimUserEndpointTest {
         every { userProvider.addUser(realm, scimUser.userName) } returns user
         every { realm.getRole(ScimRoles.SCIM_MANAGED_ROLE) } returns scimRole
         every { orgProvider.addManagedMember(scimContext.organization, user) } returns true
-        every { orgProvider.getIdentityProviders(scimContext.organization) } answers { idps.stream() }
+        every { scimContext.config.linkIdp } returns true
+        every { scimContext.config.linkIdpAny } returns anyAliases
+        every { scimContext.organization.domains } answers {
+            idps
+                .mapNotNull { idp ->
+                    idp.domain?.let { OrganizationDomainModel(it, true, idp.alias) }
+                }.stream()
+        }
+        every { orgProvider.getIdentityProviders(scimContext.organization) } answers {
+            idps.map { idp -> IdentityProviderModel().apply { alias = idp.alias } }.stream()
+        }
         every { userProvider.getFederatedIdentitiesStream(realm, user) } returns Stream.empty()
         every { userProvider.getFederatedIdentity(realm, user, any()) } returns null
 
@@ -326,6 +338,7 @@ class ScimUserEndpointTest {
             }
 
         templateUser(user)
+        every { scimContext.config.linkIdp } returns true
         every { user.getFirstAttribute("userPrincipalName") } returns null
 
         every { userProvider.getUserById(realm, scimUser.userName) } returns null
@@ -441,7 +454,8 @@ class ScimUserEndpointTest {
         val response =
             createUserWithLinking(
                 userPrincipalName = "alice.basic@whatever.no",
-                idps = listOf(identityProvider("any-idp", " aNy ")),
+                idps = listOf(identityProvider("any-idp")),
+                anyAliases = setOf("any-idp"),
             )
 
         assertEquals(Response.Status.CREATED.statusCode, response.status)
@@ -501,7 +515,8 @@ class ScimUserEndpointTest {
         val invalidUpnResponse =
             createUserWithLinking(
                 userPrincipalName = "alice.basic@invalid domain",
-                idps = listOf(identityProvider("any-idp", "ANY")),
+                idps = listOf(identityProvider("any-idp")),
+                anyAliases = setOf("any-idp"),
             )
 
         val invalidConfigResponse =

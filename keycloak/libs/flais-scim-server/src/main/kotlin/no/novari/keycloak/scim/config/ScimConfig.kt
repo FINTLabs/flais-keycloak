@@ -55,6 +55,9 @@ interface ScimConfig {
      */
     val linkIdp: Boolean
 
+    /** Identity provider aliases that match any valid UPN domain in this organization. */
+    val linkIdpAny: Set<String>
+
     /**
      * Returns whether email should be used as username instead of username
      *

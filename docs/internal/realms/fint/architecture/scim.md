@@ -23,3 +23,9 @@ an assigned group is supported. Users who are members through a nested group
 are not provisioned through that assignment.
 
 SCIM-provisioned users are associated with an organization.
+
+## Identity provider linking
+
+The provider can link provisioned users to their organization's identity providers.
+These links allow Keycloak to recognize the users external identity during login.
+Each organization controls which identity providers are linked during provisioning.
