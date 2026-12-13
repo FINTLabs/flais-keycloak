@@ -116,7 +116,7 @@ jobs:
           min-coverage-changed-files: 60
 
       - name: Unit Test Reports
-        uses: dorny/test-reporter@v3.2.0
+        uses: dorny/test-reporter@v3.3.1
         if: always()
         with:
           name: Unit Test Reports
@@ -176,7 +176,7 @@ jobs:
           min-coverage-changed-files: 60
 
       - name: Integration Test Reports
-        uses: dorny/test-reporter@v3.2.0
+        uses: dorny/test-reporter@v3.3.1
         if: always()
         with:
           name: Integration Test Reports
@@ -227,7 +227,7 @@ jobs:
           fi
 
       - name: System Test Reports
-        uses: dorny/test-reporter@v3.2.0
+        uses: dorny/test-reporter@v3.3.1
         if: always()
         with:
           name: System Test Reports
