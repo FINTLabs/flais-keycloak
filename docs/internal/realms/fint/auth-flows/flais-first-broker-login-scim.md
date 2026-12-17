@@ -42,7 +42,7 @@ a new account.
 | Alias                           | `flais-first-broker-login-scim - detect-existing-user-config` | Identifies this execution's configuration     |
 | Authenticator Reference         | Not set                                                       | No explicit value configured                  |
 | Authenticator Reference Max Age | Not set                                                       | No explicit value configured                  |
-| Required realm role             | `scim-managed` | Realm role the matching user must have |
+| Required realm role             | `scim-managed`                                                | Realm role the matching user must have        |
 | Error message key               | `userNotProvisioned`                                          | Message key used when no matching user exists |
 
 ### Notes

@@ -43,12 +43,7 @@
       "enabled": true,
       "description": "",
       "attributes": {},
-      "domains": [
-        {
-          "name": "id-porten.no",
-          "verified": true
-        }
-      ],
+      "domains": [],
       "identityProviders": [
         {
           "alias": "idporten",
@@ -73,6 +68,9 @@
       "attributes": {
         "SCIM_LINK_IDP": [
           "true"
+        ],
+        "SCIM_LINK_IDP_ANY": [
+          "entra-rogaland"
         ],
         "SCIM_EXTERNAL_JWKS_URI": [
           "http://flais-scim-auth:9090/discovery/v2.0/keys"
@@ -141,6 +139,9 @@
       "attributes": {
         "SCIM_LINK_IDP": [
           "true"
+        ],
+        "SCIM_LINK_IDP_ANY": [
+          "entra-telemark,entra-telemark-alt"
         ],
         "SCIM_EXTERNAL_JWKS_URI": [
           "http://flais-scim-auth:9090/discovery/v2.0/keys"

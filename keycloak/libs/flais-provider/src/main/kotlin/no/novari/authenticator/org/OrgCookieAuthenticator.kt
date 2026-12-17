@@ -1,8 +1,10 @@
 package no.novari.authenticator.org
 
+import jakarta.ws.rs.core.Response
 import no.novari.provider.ClientOrgAccessProvider
 import org.jboss.logging.Logger
 import org.keycloak.authentication.AuthenticationFlowContext
+import org.keycloak.authentication.AuthenticationProcessor
 import org.keycloak.authentication.Authenticator
 import org.keycloak.authentication.AuthenticatorUtil
 import org.keycloak.authentication.authenticators.util.AcrStore
@@ -17,8 +19,12 @@ import org.keycloak.organization.utils.Organizations
 import org.keycloak.protocol.LoginProtocol
 import org.keycloak.services.managers.AuthenticationManager
 import org.keycloak.services.messages.Messages
+import org.keycloak.services.util.AuthenticationFlowURLHelper
 import org.keycloak.sessions.AuthenticationSessionModel
 
+/**
+ * Kept in sync with Keycloak 26.8.2 CookieAuthenticator.
+ */
 class OrgCookieAuthenticator : Authenticator {
     private val logger: Logger = Logger.getLogger(OrgCookieAuthenticator::class.java)
 
@@ -33,6 +39,7 @@ class OrgCookieAuthenticator : Authenticator {
             )
 
         if (authResult == null) {
+            if (restartIfAuthenticationSessionRootRemoved(context)) return
             context.attempted()
             return
         }
@@ -80,7 +87,7 @@ class OrgCookieAuthenticator : Authenticator {
         }
 
         acrStore.setLevelAuthenticatedToCurrentRequest(previouslyAuthenticatedLevel)
-        authSession.setAuthNote(AuthenticationManager.SSO_AUTH, "true")
+        authSession.setAuthNote(AuthenticationManager.SSO_AUTH, authResult.user().id)
         context.attachUserSession(authResult.session())
 
         if (!isOrganizationContext(context)) {
@@ -124,6 +131,26 @@ class OrgCookieAuthenticator : Authenticator {
         )
 
         context.attempted()
+    }
+
+    /**
+     * Cookie validation can remove the root shared with an expired user session.
+     * Restart in a fresh root so the next form can be submitted and its root ID is not reused.
+     */
+    private fun restartIfAuthenticationSessionRootRemoved(context: AuthenticationFlowContext): Boolean {
+        val session = context.session
+        val authSession = context.authenticationSession
+        if (session.authenticationSessions().getRootAuthenticationSession(context.realm, authSession.parentSession.id) != null) {
+            return false
+        }
+
+        val restarted = AuthenticationProcessor.recreate(session, authSession)
+        AuthenticationProcessor.resetFlow(restarted, context.flowPath)
+        session.context.authenticationSession = restarted
+
+        val flowUrl = AuthenticationFlowURLHelper(session, context.realm, context.uriInfo).getLastExecutionUrl(restarted)
+        context.forceChallenge(Response.status(Response.Status.FOUND).location(flowUrl).build())
+        return true
     }
 
     private fun isOrganizationContext(context: AuthenticationFlowContext): Boolean {

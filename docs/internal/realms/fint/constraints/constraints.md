@@ -26,4 +26,5 @@ These rules apply to FINT in addition to the [global constraints](../../../globa
 
 - SCIM-provisioned users must be associated with an organization.
 - SCIM does not create organizations.
+- SCIM IDP matching uses the UPN domain.
 - Group provisioning is not implemented.

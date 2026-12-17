@@ -13,10 +13,22 @@ lacks the `scim-managed` realm role required by the flow. This flow does not cre
 SCIM supplies the attributes, such as `employeeId` and `studentNumber`. The provisioned user
 is associated with an organization. SCIM does not create the organization.
 
+When `SCIM_LINK_IDP=true`, provisioning also links the user to IDPs selected by
+native organization domain mappings and `SCIM_LINK_IDP_ANY`. Matching uses the
+UPN domain. ANY qualify for any valid UPN domain, including one outside
+the organization's configured domains. Links use the supplied `externalId`.
+
 ## User updates
 
 SCIM updates are treated as authoritative. Attributes supplied by SCIM overwrite
 existing values on the user.
+
+POST, PUT, and PATCH reconcile IDP links when linking is enabled. A UPN change can change domain-matched links. ANY links
+remain selected regardless of the new valid UPN domain. Nonmatching links are
+removed only for IDPs belonging to the current organization.
+
+If linking is disabled, both the ANY list and mapped domain list are empty, or the
+user lacks a valid UPN or external ID, existing links remain untouched.
 
 ## Role updates
 

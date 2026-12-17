@@ -125,6 +125,79 @@ class ProvisionedTest {
         }
     }
 
+    @ParameterizedTest(name = "SCIM_LINK_IDP_ANY in org ({0}) links users outside organization domains")
+    @ValueSource(strings = [Orgs.TELEMARK, Orgs.ROGALAND])
+    fun `ANY idps link provisioned users outside organization domains`(
+        orgAlias: String,
+        env: KcEnvironment,
+        kcConfig: KcConfig,
+        fixtures: SeededFixtureGenerator,
+    ) {
+        val expectedAliases =
+            kcConfig
+                .requireOrg(orgAlias)
+                .attributes
+                .getValue("SCIM_LINK_IDP_ANY")
+                .single()
+                .split(',')
+                .map { it.trim() }
+                .toSet()
+        val user = ScimFlow.randomUser(fixtures, orgAlias, domain = "outside.example")
+        users = users + (orgAlias to (users.getValue(orgAlias) + user))
+
+        ScimFlow.provision(env, kcConfig, orgAlias, listOf(user))
+
+        val (kc, realmRes) = KcAdminClient.connect(env, realm)
+        kc.use {
+            val userId = requireNotNull(user.id)
+            val initialLinks = KcAdminClient.getFederatedIdentities(realmRes, userId)
+            assertEquals(expectedAliases, initialLinks.map { it.identityProvider }.toSet())
+            initialLinks.forEach { assertEquals(user.externalId, it.userId) }
+        }
+    }
+
+    @ParameterizedTest(name = "SCIM_LINK_IDP_ANY in org ({0}) preserves links after UPN domain changes")
+    @ValueSource(strings = [Orgs.TELEMARK, Orgs.ROGALAND])
+    fun `ANY idps remain linked after updating UPN outside organization domains`(
+        orgAlias: String,
+        env: KcEnvironment,
+        kcConfig: KcConfig,
+    ) {
+        val expectedAliases =
+            kcConfig
+                .requireOrg(orgAlias)
+                .attributes
+                .getValue("SCIM_LINK_IDP_ANY")
+                .single()
+                .split(',')
+                .map { it.trim() }
+                .toSet()
+        val user = users.getValue(orgAlias).first()
+        val userId = requireNotNull(user.id)
+
+        val (kc, realmRes) = KcAdminClient.connect(env, realm)
+        kc.use {
+            val initialLinks = KcAdminClient.getFederatedIdentities(realmRes, userId)
+            assertEquals(expectedAliases, initialLinks.map { it.identityProvider }.toSet())
+
+            val updatedUser =
+                user.copy(
+                    fintUserExtension = requireNotNull(user.fintUserExtension).copy(userPrincipalName = "updated@another.example"),
+                )
+            ScimFlow
+                .updateUser(baseUrl(env, kcConfig, orgAlias), tokenUrl(env), userId, updatedUser)
+                .use { response ->
+                    assertEquals(200, response.code, response.body.string())
+                }
+
+            val persistedUser = realmRes.users().get(userId).toRepresentation()
+            assertEquals("updated@another.example", persistedUser.attributes.getValue("userPrincipalName").single())
+            val updatedLinks = KcAdminClient.getFederatedIdentities(realmRes, userId)
+            assertEquals(expectedAliases, updatedLinks.map { it.identityProvider }.toSet())
+            updatedLinks.forEach { assertEquals(user.externalId, it.userId) }
+        }
+    }
+
     @ParameterizedTest(name = "provisioned users in org ({0}) can login")
     @ValueSource(strings = [Orgs.TELEMARK, Orgs.ROGALAND])
     fun `provisioned users in org can login`(
