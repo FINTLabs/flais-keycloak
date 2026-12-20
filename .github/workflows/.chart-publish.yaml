@@ -41,7 +41,7 @@ jobs:
           echo "app_version=$version" >> $GITHUB_OUTPUT
 
       - name: Update chart metadata and image digest
-        uses: mikefarah/yq@v4.54.3
+        uses: mikefarah/yq@v4.55.1
         with:
           cmd: |
             yq e -i '.version = "${{ steps.versions.outputs.chart_version }}"' ./charts/${{ inputs.chart_name }}/Chart.yaml
