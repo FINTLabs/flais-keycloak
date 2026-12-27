@@ -3,7 +3,7 @@ FROM quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c
 # -----------------------------
 # Stage: FLAIS Keycloak builder
 # -----------------------------
-FROM gradle:9.9.3-jdk21@sha256:6ff88c00498d0330eb2b2c23087cbcff90b12a2c5ac07c80ad55c1fe4de0d36a AS flais-keycloak-builder
+FROM gradle:9.9.4-jdk21@sha256:19299915aea1616dbc8d366516f60ca5f7c0d6f150b36146c9ba00bb801e2ed2 AS flais-keycloak-builder
 WORKDIR /flais-keycloak
 
 ENV GRADLE_USER_HOME=/home/gradle/.gradle
